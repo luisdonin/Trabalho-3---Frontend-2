@@ -1,0 +1,6 @@
+{
+  "name": "Office Run",
+  "description": "A 3D physics-driven architectural office action game built with Three.js and Cannon.js where you clear green boxes of paper while dodging interrupting coworkers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
