@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { GameHud } from './components/GameHud';
-import { StatusModal } from './components/StatusModal';
-import { TitleOverlay } from './components/TitleOverlay';
-import { TouchControls } from './components/TouchControls';
-import { OfficeRunEngine } from './game/engine';
-import { ARCHITECTURAL_FLOORS } from './game/rules';
-import type { EndRunSnapshot, HudSnapshot } from './game/types';
+import { GameHud } from './components/GameHud.jsx';
+import { StatusModal } from './components/StatusModal.jsx';
+import { TitleOverlay } from './components/TitleOverlay.jsx';
+import { TouchControls } from './components/TouchControls.jsx';
+import { OfficeRunEngine } from './game/engine.js';
+import { ARCHITECTURAL_FLOORS } from './game/rules.js';
 
-const INITIAL_HUD: HudSnapshot = {
+const INITIAL_HUD = {
   phase: 'title',
   floorIndex: 0,
   totalFloors: ARCHITECTURAL_FLOORS.length,
@@ -31,11 +30,11 @@ const INITIAL_HUD: HudSnapshot = {
 };
 
 export default function App() {
-  const canvasMountRef = useRef<HTMLDivElement | null>(null);
-  const engineRef = useRef<OfficeRunEngine | null>(null);
+  const canvasMountRef = useRef(null);
+  const engineRef = useRef(null);
 
-  const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
-  const [endSnapshot, setEndSnapshot] = useState<EndRunSnapshot | null>(null);
+  const [hud, setHud] = useState(INITIAL_HUD);
+  const [endSnapshot, setEndSnapshot] = useState(null);
 
   useEffect(() => {
     const mount = canvasMountRef.current;
@@ -88,7 +87,7 @@ export default function App() {
     engineRef.current?.togglePause();
   }, []);
 
-  const handleTouchMove = useCallback((x: number, z: number) => {
+  const handleTouchMove = useCallback((x, z) => {
     engineRef.current?.input.setTouchMove(x, z);
   }, []);
 
@@ -102,7 +101,6 @@ export default function App() {
 
   return (
     <main className="relative w-screen h-screen overflow-hidden bg-[#16181c]">
-      {/* Isolated WebGL canvas container (never re-mounted on HUD updates) */}
       <div
         ref={canvasMountRef}
         data-testid="game-canvas-container"

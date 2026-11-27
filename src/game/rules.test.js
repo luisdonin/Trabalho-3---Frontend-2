@@ -11,7 +11,7 @@ import {
   isExitUnlocked,
   normalizeMoveVector,
   stepTitlePlazaPosition,
-} from './rules';
+} from './rules.js';
 
 test('all architectural floors have valid open player spawns and green boxes', () => {
   assert.equal(ARCHITECTURAL_FLOORS.length, 3);

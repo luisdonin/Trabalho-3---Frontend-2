@@ -1,24 +1,12 @@
-import React, { useState } from 'react';
-import type { ControllerBrand } from '../game/types';
+import { useState } from 'react';
 
-interface TitleOverlayProps {
-  bestScore: number;
-  controllerBrand: ControllerBrand;
-  onStart: () => void;
-}
-
-export const TitleOverlay: React.FC<TitleOverlayProps> = ({
-  bestScore,
-  controllerBrand,
-  onStart,
-}) => {
+export const TitleOverlay = ({ bestScore, controllerBrand, onStart }) => {
   const [showBrief, setShowBrief] = useState(false);
 
   return (
     <div className="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-4 sm:p-8">
       {/* Compact Top-Left Architectural Lockup leaving plaza, walkway, and entrance open */}
       <div className="max-w-xs sm:max-w-sm pointer-events-auto bg-[#f4f1ea]/92 text-[#1d2127] border-2 border-[#262b33] shadow-[6px_6px_0px_rgba(24,27,32,0.85)] p-4 sm:p-6">
-        {/* Bespoke inline SVG Title Lockup inspired by Screenshot 1 */}
         <svg
           viewBox="0 0 320 106"
           className="w-full max-w-[270px] h-auto mb-3"
@@ -58,7 +46,6 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
 
         {!showBrief ? (
           <div className="flex flex-col gap-2.5 mt-1">
-            {/* Walk-in Prompt instead of Play button */}
             <div className="px-4 py-3 bg-[#15803d] text-[#f9f7f1] border-2 border-[#1d2127] flex items-center justify-between gap-3">
               <div>
                 <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#bbf7d0]">
@@ -130,7 +117,6 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
         )}
       </div>
 
-      {/* Single flat control-hint line in bottom safe margin (hidden on mobile where touch stick sits) */}
       <div className="hidden md:flex justify-center">
         <p className="text-xs sm:text-sm font-semibold tracking-wide text-[#f4f1ea] hud-text-stroke text-center">
           WASD / Arrows / Stick Walk into Entrance · Space / A / ✕ Dash · E / X / □ Pulse · Esc Pause

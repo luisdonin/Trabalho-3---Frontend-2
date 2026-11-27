@@ -1,32 +1,14 @@
-import React from 'react';
-import type { HudSnapshot } from '../game/types';
-
-interface GameHudProps {
-  hud: HudSnapshot;
-  onToggleMute: () => void;
-  onTogglePause: () => void;
-  onRestart: () => void;
-}
-
-export const GameHud: React.FC<GameHudProps> = ({
-  hud,
-  onToggleMute,
-  onTogglePause,
-  onRestart,
-}) => {
+export const GameHud = ({ hud, onToggleMute, onTogglePause, onRestart }) => {
   return (
     <div className="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-3 sm:p-5">
-      {/* Top Perimeter Row */}
       <div className="flex items-start justify-between gap-2">
-        {/* Top-Left: Wing Datum + Focus Sockets + Green Box Objective */}
-        <div className="bg-[#181b20]/88 border-2 border-[#3b424d] px-2.5 py-2 sm:px-3.5 sm:py-2.5 shadow-[4px_4px_0px_rgba(16,18,22,0.65)] max-w-[188px] sm:max-w-xs">
+        <div className="bg-[#181b20]/88 border-2 border-[#3b424d] px-2.5 py-2 sm:px-3.5 sm:py-2.5 shadow-[4px_4px_0px_rgba(16,18,22,0.65)] max-w-[188px] sm:max-w-md">
           <div className="text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.12em] text-[#a3acb8] truncate">
             {hud.floorName}
             <span className="hidden sm:inline"> · {hud.floorPrinciple}</span>
           </div>
 
           <div className="mt-1.5 sm:mt-2 flex flex-wrap items-center gap-2 sm:gap-4">
-            {/* Focus / Vitality Diamond Sockets (matching player diamond silhouette) */}
             <div className="flex items-center gap-1" aria-label={`Focus ${hud.hp} of ${hud.maxHp}`}>
               <span className="hidden sm:inline text-[10px] font-bold uppercase tracking-wider text-[#d1d5db] mr-0.5">
                 Focus
@@ -46,7 +28,6 @@ export const GameHud: React.FC<GameHudProps> = ({
               })}
             </div>
 
-            {/* Paper Boxes Counter */}
             <div className="flex items-center gap-1">
               <svg viewBox="0 0 24 24" className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" aria-hidden="true">
                 <rect x="3" y="8" width="18" height="13" fill="#15803d" stroke="#0f172a" strokeWidth="1.8" />
@@ -62,7 +43,6 @@ export const GameHud: React.FC<GameHudProps> = ({
             </div>
           </div>
 
-          {/* Objective / Exit Status Line */}
           <div className="mt-1 sm:mt-1.5 text-[11px] sm:text-xs font-semibold tracking-wide">
             {hud.exitUnlocked ? (
               <span className="text-[#4ade80]">EXIT OPEN → East</span>
@@ -74,7 +54,6 @@ export const GameHud: React.FC<GameHudProps> = ({
           </div>
         </div>
 
-        {/* Top-Center Interruption Alert (only visible briefly when interrupted) */}
         {hud.activeInterruption && (
           <div className="hidden md:block bg-[#991b1b]/95 border-2 border-[#fecaca] px-4 py-2 shadow-[4px_4px_0px_rgba(16,18,22,0.65)] max-w-sm text-center">
             <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#fecaca]">
@@ -84,7 +63,6 @@ export const GameHud: React.FC<GameHudProps> = ({
           </div>
         )}
 
-        {/* Top-Right: Score + Ability Meters + Compact Square Utility Buttons */}
         <div className="flex flex-col items-end gap-1.5">
           <div className="flex items-center gap-1 sm:gap-2 pointer-events-auto">
             <div className="bg-[#181b20]/88 border-2 border-[#3b424d] px-2 py-1 sm:px-3 sm:py-1.5 text-right shadow-[4px_4px_0px_rgba(16,18,22,0.65)]">
@@ -167,7 +145,6 @@ export const GameHud: React.FC<GameHudProps> = ({
         </div>
       </div>
 
-      {/* Bottom Desktop Ability Strip (Hidden when touch overlay takes corners on narrow screens) */}
       <div className="hidden md:flex justify-center">
         <div className="bg-[#181b20]/84 border border-[#3b424d] px-4 py-1.5 flex items-center gap-5 text-xs font-semibold text-[#e2e8f0]">
           <div className="flex items-center gap-2">

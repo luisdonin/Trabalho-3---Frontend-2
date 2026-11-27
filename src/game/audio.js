@@ -1,14 +1,14 @@
 export class AudioEngine {
-  private ctx: AudioContext | null = null;
-  private noiseBuffer: AudioBuffer | null = null;
-  public muted = false;
+  constructor() {
+    this.ctx = null;
+    this.noiseBuffer = null;
+    this.muted = false;
+  }
 
-  public unlock(): void {
+  unlock() {
     if (typeof window === 'undefined') return;
     if (!this.ctx) {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
       this.ctx = new AudioCtx();
       this.noiseBuffer = this.createNoiseBuffer(this.ctx);
@@ -18,11 +18,11 @@ export class AudioEngine {
     }
   }
 
-  public setMuted(muted: boolean): void {
+  setMuted(muted) {
     this.muted = muted;
   }
 
-  private createNoiseBuffer(ctx: AudioContext): AudioBuffer {
+  createNoiseBuffer(ctx) {
     const length = Math.floor(ctx.sampleRate * 0.5);
     const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
     const data = buffer.getChannelData(0);
@@ -32,20 +32,19 @@ export class AudioEngine {
     return buffer;
   }
 
-  private getReadyCtx(): AudioContext | null {
+  getReadyCtx() {
     if (this.muted) return null;
     if (!this.ctx) this.unlock();
     if (!this.ctx || this.ctx.state !== 'running') return null;
     return this.ctx;
   }
 
-  public playPaperBurst(combo = 0): void {
+  playPaperBurst(combo = 0) {
     const ctx = this.getReadyCtx();
     if (!ctx || !this.noiseBuffer) return;
     const now = ctx.currentTime;
     const pitchJitter = 0.94 + Math.random() * 0.14;
 
-    // Crisp filtered paper rustle
     const noise = ctx.createBufferSource();
     noise.buffer = this.noiseBuffer;
     const filter = ctx.createBiquadFilter();
@@ -62,7 +61,6 @@ export class AudioEngine {
     noise.start(now);
     noise.stop(now + 0.19);
 
-    // Satisfying rising pop chime scaled by combo
     const osc = ctx.createOscillator();
     const oGain = ctx.createGain();
     const semitone = Math.min(12, combo);
@@ -79,7 +77,7 @@ export class AudioEngine {
     osc.stop(now + 0.15);
   }
 
-  public playBoxThud(intensity = 0.6): void {
+  playBoxThud(intensity = 0.6) {
     const ctx = this.getReadyCtx();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -97,7 +95,7 @@ export class AudioEngine {
     osc.stop(now + 0.11);
   }
 
-  public playDash(): void {
+  playDash() {
     const ctx = this.getReadyCtx();
     if (!ctx || !this.noiseBuffer) return;
     const now = ctx.currentTime;
@@ -119,7 +117,7 @@ export class AudioEngine {
     src.stop(now + 0.2);
   }
 
-  public playPulse(): void {
+  playPulse() {
     const ctx = this.getReadyCtx();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -140,7 +138,7 @@ export class AudioEngine {
     osc.stop(now + 0.26);
   }
 
-  public playTelegraph(): void {
+  playTelegraph() {
     const ctx = this.getReadyCtx();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -157,7 +155,7 @@ export class AudioEngine {
     osc.stop(now + 0.19);
   }
 
-  public playInterruptionHit(): void {
+  playInterruptionHit() {
     const ctx = this.getReadyCtx();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -178,7 +176,7 @@ export class AudioEngine {
     osc.stop(now + 0.25);
   }
 
-  public playExitUnlock(): void {
+  playExitUnlock() {
     const ctx = this.getReadyCtx();
     if (!ctx) return;
     const notes = [523.25, 659.25, 783.99, 1046.5];
@@ -198,7 +196,7 @@ export class AudioEngine {
     });
   }
 
-  public playDefeatSting(): void {
+  playDefeatSting() {
     const ctx = this.getReadyCtx();
     if (!ctx) return;
     const notes = [330, 293.66, 246.94, 196];
@@ -221,7 +219,7 @@ export class AudioEngine {
     });
   }
 
-  public dispose(): void {
+  dispose() {
     if (this.ctx) {
       void this.ctx.close().catch(() => {});
       this.ctx = null;

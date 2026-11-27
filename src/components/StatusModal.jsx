@@ -1,21 +1,4 @@
-import React from 'react';
-import type { EndRunSnapshot, GamePhase } from '../game/types';
-
-interface StatusModalProps {
-  phase: GamePhase;
-  endSnapshot: EndRunSnapshot | null;
-  onResume: () => void;
-  onRestart: () => void;
-  onTitle: () => void;
-}
-
-export const StatusModal: React.FC<StatusModalProps> = ({
-  phase,
-  endSnapshot,
-  onResume,
-  onRestart,
-  onTitle,
-}) => {
+export const StatusModal = ({ phase, endSnapshot, onResume, onRestart, onTitle }) => {
   if (phase !== 'paused' && phase !== 'gameover') {
     return null;
   }

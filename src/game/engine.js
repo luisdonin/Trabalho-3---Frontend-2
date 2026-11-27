@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import * as CANNON from 'cannon-es';
-import { AudioEngine } from './audio';
-import { InputManager } from './input';
+import { AudioEngine } from './audio.js';
+import { InputManager } from './input.js';
 import {
   createArchitecturalColumn,
   createArchitecturalDesk,
@@ -11,10 +11,9 @@ import {
   createOfficeTowerExterior,
   createPaperBoxRig,
   createPlayerRig,
-  type CharacterLimbRig,
-} from './models';
+} from './models.js';
+import { generateProceduralRun } from './mapgen.js';
 import {
-  ARCHITECTURAL_FLOORS,
   INTERRUPTION_LINES,
   TITLE_PLAZA_SPAWN,
   applyDamage,
@@ -24,62 +23,8 @@ import {
   getFloorWallsWithPerimeter,
   isExitUnlocked,
   stepTitlePlazaPosition,
-} from './rules';
-import { createProceduralTextures, type ProceduralTextureSet } from './textures';
-import type {
-  ArchitecturalFloor,
-  ControllerBrand,
-  EndRunSnapshot,
-  EnemyArchetype,
-  GamePhase,
-  HudSnapshot,
-} from './types';
-
-interface ActiveBox {
-  id: string;
-  body: CANNON.Body;
-  mesh: THREE.Group;
-  cleared: boolean;
-  pendingClear: boolean;
-  pushAccum: number;
-  hitFlashTimer: number;
-}
-
-interface ActiveEnemy {
-  id: string;
-  archetype: EnemyArchetype;
-  rig: CharacterLimbRig;
-  pos: THREE.Vector3;
-  vel: THREE.Vector3;
-  yaw: number;
-  state: 'patrol' | 'windup' | 'attack' | 'recover';
-  stateTimer: number;
-  cooldown: number;
-  attackDir: THREE.Vector3;
-  walkDist: number;
-  hasToken: boolean;
-}
-
-interface ThrownTask {
-  mesh: THREE.Group;
-  ring: THREE.Mesh;
-  start: THREE.Vector3;
-  target: THREE.Vector3;
-  elapsed: number;
-  duration: number;
-  active: boolean;
-}
-
-interface PaperParticle {
-  active: boolean;
-  pos: THREE.Vector3;
-  vel: THREE.Vector3;
-  rot: THREE.Euler;
-  rotVel: THREE.Vector3;
-  life: number;
-  maxLife: number;
-  scale: number;
-}
+} from './rules.js';
+import { createProceduralTextures } from './textures.js';
 
 const MAX_PAPER_PARTICLES = 180;
 const BEST_SCORE_STORAGE_KEY = 'office-run-best-score';
@@ -87,11 +32,10 @@ const BEST_SCORE_STORAGE_KEY = 'office-run-best-score';
 // Scratch objects outside tick loop (Zero GC)
 const _v1 = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
-const _v3 = new THREE.Vector3();
 const _dummy = new THREE.Object3D();
 const _rayDir = new THREE.Vector3();
 
-function detectSoftwareWebGL(): boolean {
+function detectSoftwareWebGL() {
   try {
     const canvas = document.createElement('canvas');
     const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
@@ -107,108 +51,71 @@ function detectSoftwareWebGL(): boolean {
 }
 
 export class OfficeRunEngine {
-  private container: HTMLElement;
-  private onHudUpdate: (hud: HudSnapshot) => void;
-  private onEndRun: (snapshot: EndRunSnapshot) => void;
-
-  private isSoftwareGl: boolean;
-  private renderer: THREE.WebGLRenderer;
-  private scene: THREE.Scene;
-  private camera: THREE.PerspectiveCamera;
-  private textures: ProceduralTextureSet;
-  private audio = new AudioEngine();
-  public input = new InputManager();
-
-  private exteriorGroup: THREE.Group;
-  private interiorGroup = new THREE.Group();
-  private sunLight: THREE.DirectionalLight;
-  private hemiLight: THREE.HemisphereLight;
-  private envRT: THREE.WebGLRenderTarget;
-
-  // Physics world
-  private world: CANNON.World;
-  private groundPhysMat: CANNON.Material;
-  private playerPhysMat: CANNON.Material;
-  private boxPhysMat: CANNON.Material;
-  private wallPhysMat: CANNON.Material;
-  private playerBody: CANNON.Body;
-  private floorStaticBodies: CANNON.Body[] = [];
-
-  // Player state
-  private playerRig: CharacterLimbRig;
-  private titlePlayerRig: CharacterLimbRig;
-  private titlePlayerPos = { ...TITLE_PLAZA_SPAWN };
-  private titlePlayerYaw = Math.PI;
-  private titleWalkDist = 0;
-  private titleDashTimer = 0;
-  private playerYaw = Math.PI / 2;
-  private playerWalkDist = 0;
-  private squashY = 1;
-  private squashXZ = 1;
-  private dashTimer = 0;
-  private dashCooldown = 0;
-  private pulseCooldown = 0;
-  private invulnTimer = 0;
-  private hitFlashTimer = 0;
-  private dashDir = new THREE.Vector3(1, 0, 0);
-
-  // Camera & Juice
-  private cameraYaw = 0;
-  private camPos = new THREE.Vector3(0, 12, 16);
-  private camLook = new THREE.Vector3(0, 1, 0);
-  private trauma = 0;
-  private hitstopTimer = 0;
-  private raycaster = new THREE.Raycaster();
-  private wallMeshesForCam: THREE.Object3D[] = [];
-
-  // Pooled Paper Particles
-  private paperInstanced: THREE.InstancedMesh;
-  private particles: PaperParticle[] = [];
-  private particleCursor = 0;
-
-  // Level & Run State
-  private phase: GamePhase = 'title';
-  private floorIndex = 0;
-  private boxes: ActiveBox[] = [];
-  private enemies: ActiveEnemy[] = [];
-  private thrownTasks: ThrownTask[] = [];
-  private exitPortal: ReturnType<typeof createExitPortalGroup> | null = null;
-  private exitUnlockedState = false;
-  private hp = 4;
-  private maxHp = 4;
-  private score = 0;
-  private bestScore = 0;
-  private combo = 0;
-  private comboTimer = 0;
-  private totalBoxesClearedRun = 0;
-  private totalBoxesAcrossFloors = ARCHITECTURAL_FLOORS.reduce((a, f) => a + f.boxes.length, 0);
-  private elapsedRunSec = 0;
-  private elapsedFloorSec = 0;
-  private interruptionsTaken = 0;
-  private activeInterruption: string | null = null;
-  private interruptionBannerTimer = 0;
-  private outcome: 'victory' | 'defeat' | null = null;
-  private pulseRingMesh: THREE.Mesh;
-  private pulseRingTimer = 0;
-
-  // Loop & lifecycle
-  private frameId = 0;
-  private lastTimeMs = 0;
-  private physicsAccumulator = 0;
-  private hudThrottleTimer = 0;
-  private titleOrbitTime = 0;
-  private disposed = false;
-  private resizeObserver: ResizeObserver;
-
-  constructor(
-    container: HTMLElement,
-    onHudUpdate: (hud: HudSnapshot) => void,
-    onEndRun: (snapshot: EndRunSnapshot) => void,
-  ) {
+  constructor(container, onHudUpdate, onEndRun) {
     this.container = container;
     this.onHudUpdate = onHudUpdate;
     this.onEndRun = onEndRun;
+    this.audio = new AudioEngine();
+    this.input = new InputManager();
+    this.interiorGroup = new THREE.Group();
+    this.floorStaticBodies = [];
+
+    this.titlePlayerPos = { ...TITLE_PLAZA_SPAWN };
+    this.titlePlayerYaw = Math.PI;
+    this.titleWalkDist = 0;
+    this.titleDashTimer = 0;
+    this.playerYaw = Math.PI / 2;
+    this.playerWalkDist = 0;
+    this.squashY = 1;
+    this.squashXZ = 1;
+    this.dashTimer = 0;
+    this.dashCooldown = 0;
+    this.pulseCooldown = 0;
+    this.invulnTimer = 0;
+    this.hitFlashTimer = 0;
+    this.dashDir = new THREE.Vector3(1, 0, 0);
+
+    this.cameraYaw = 0;
+    this.camPos = new THREE.Vector3(0, 12, 16);
+    this.camLook = new THREE.Vector3(0, 1, 0);
+    this.trauma = 0;
+    this.hitstopTimer = 0;
+    this.raycaster = new THREE.Raycaster();
+    this.wallMeshesForCam = [];
+
+    this.particles = [];
+    this.particleCursor = 0;
+
+    this.phase = 'title';
+    this.currentFloors = generateProceduralRun();
+    this.floorIndex = 0;
+    this.boxes = [];
+    this.enemies = [];
+    this.thrownTasks = [];
+    this.exitPortal = null;
+    this.exitUnlockedState = false;
+    this.hp = 4;
+    this.maxHp = 4;
+    this.score = 0;
     this.bestScore = this.loadBestScore();
+    this.combo = 0;
+    this.comboTimer = 0;
+    this.totalBoxesClearedRun = 0;
+    this.totalBoxesAcrossFloors = this.currentFloors.reduce((a, f) => a + f.boxes.length, 0);
+    this.elapsedRunSec = 0;
+    this.elapsedFloorSec = 0;
+    this.interruptionsTaken = 0;
+    this.activeInterruption = null;
+    this.interruptionBannerTimer = 0;
+    this.outcome = null;
+    this.pulseRingTimer = 0;
+
+    this.frameId = 0;
+    this.lastTimeMs = 0;
+    this.physicsAccumulator = 0;
+    this.hudThrottleTimer = 0;
+    this.titleOrbitTime = 0;
+    this.disposed = false;
 
     this.isSoftwareGl = detectSoftwareWebGL();
     this.renderer = new THREE.WebGLRenderer({
@@ -240,13 +147,11 @@ export class OfficeRunEngine {
     this.camera.position.set(16, 12, 22);
     this.camera.lookAt(0, 6, -2);
 
-    // Mandatory studio environment reflection
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
     this.scene.environment = this.envRT.texture;
     pmrem.dispose();
 
-    // Warm/cool architectural daylight rig
     this.hemiLight = new THREE.HemisphereLight(0xd9e8f7, 0x7c7468, 0.62);
     this.scene.add(this.hemiLight);
 
@@ -266,11 +171,9 @@ export class OfficeRunEngine {
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
 
-    // Procedural PBR textures
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
     this.textures = createProceduralTextures(maxAniso);
 
-    // Title screen exterior skyscraper & plaza + playable Title Hero on walkway
     this.exteriorGroup = createOfficeTowerExterior(this.textures);
     this.titlePlayerRig = createPlayerRig(this.textures);
     this.titlePlayerRig.root.position.set(this.titlePlayerPos.x, 0.22, this.titlePlayerPos.z);
@@ -278,11 +181,9 @@ export class OfficeRunEngine {
     this.exteriorGroup.add(this.titlePlayerRig.root);
     this.scene.add(this.exteriorGroup);
 
-    // Interior room group (hidden on title, shown in gameplay)
     this.interiorGroup.visible = false;
     this.scene.add(this.interiorGroup);
 
-    // Pooled paper sheet particles (InstancedMesh)
     const paperGeo = new THREE.BoxGeometry(0.24, 0.012, 0.31);
     const paperMat = new THREE.MeshStandardMaterial({
       color: 0xf9f7f1,
@@ -310,7 +211,6 @@ export class OfficeRunEngine {
     this.paperInstanced.instanceMatrix.needsUpdate = true;
     this.interiorGroup.add(this.paperInstanced);
 
-    // Pulse shockwave ring
     const pulseGeo = new THREE.RingGeometry(0.7, 1.05, 36);
     pulseGeo.rotateX(-Math.PI / 2);
     const pulseMat = new THREE.MeshBasicMaterial({
@@ -323,7 +223,6 @@ export class OfficeRunEngine {
     this.pulseRingMesh.position.y = 0.06;
     this.interiorGroup.add(this.pulseRingMesh);
 
-    // Physics world initialization
     this.world = new CANNON.World({
       gravity: new CANNON.Vec3(0, -24, 0),
     });
@@ -360,7 +259,6 @@ export class OfficeRunEngine {
       }),
     );
 
-    // Permanent floor physics plane
     const groundBody = new CANNON.Body({
       mass: 0,
       material: this.groundPhysMat,
@@ -369,7 +267,6 @@ export class OfficeRunEngine {
     groundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
     this.world.addBody(groundBody);
 
-    // Player body & rig
     this.playerBody = new CANNON.Body({
       mass: 6,
       material: this.playerPhysMat,
@@ -382,7 +279,7 @@ export class OfficeRunEngine {
     this.interiorGroup.add(this.playerRig.root);
 
     // Box collision listener for crisp audio & deferred clearing (never removeBody mid-step)
-    this.playerBody.addEventListener('collide', (ev: { body: CANNON.Body }) => {
+    this.playerBody.addEventListener('collide', (ev) => {
       if (this.phase !== 'playing') return;
       const box = this.boxes.find((b) => b.body === ev.body && !b.cleared && !b.pendingClear);
       if (box) {
@@ -413,7 +310,7 @@ export class OfficeRunEngine {
     this.scheduleNextFrame();
   }
 
-  private loadBestScore(): number {
+  loadBestScore() {
     try {
       const raw = localStorage.getItem(BEST_SCORE_STORAGE_KEY);
       return raw ? Math.max(0, parseInt(raw, 10) || 0) : 0;
@@ -422,7 +319,7 @@ export class OfficeRunEngine {
     }
   }
 
-  private saveBestScore(value: number): void {
+  saveBestScore(value) {
     try {
       localStorage.setItem(BEST_SCORE_STORAGE_KEY, String(value));
     } catch {
@@ -430,7 +327,7 @@ export class OfficeRunEngine {
     }
   }
 
-  private handleResize(): void {
+  handleResize() {
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
     if (w <= 0 || h <= 0) return;
@@ -440,9 +337,11 @@ export class OfficeRunEngine {
     this.renderer.render(this.scene, this.camera);
   }
 
-  public startNewGame(): void {
+  startNewGame() {
     this.audio.unlock();
     this.input.clearAllHeld();
+    this.currentFloors = generateProceduralRun();
+    this.totalBoxesAcrossFloors = this.currentFloors.reduce((a, f) => a + f.boxes.length, 0);
     this.score = 0;
     this.hp = this.maxHp;
     this.combo = 0;
@@ -458,11 +357,11 @@ export class OfficeRunEngine {
     this.setPhase('playing');
   }
 
-  public restartCurrentRun(): void {
+  restartCurrentRun() {
     this.startNewGame();
   }
 
-  public togglePause(): void {
+  togglePause() {
     if (this.phase === 'playing') {
       this.setPhase('paused');
     } else if (this.phase === 'paused') {
@@ -471,7 +370,7 @@ export class OfficeRunEngine {
     }
   }
 
-  public returnToTitle(): void {
+  returnToTitle() {
     this.input.clearAllHeld();
     this.clearFloorObjects();
     this.titlePlayerPos = { ...TITLE_PLAZA_SPAWN };
@@ -483,23 +382,23 @@ export class OfficeRunEngine {
     this.exteriorGroup.visible = true;
     this.interiorGroup.visible = false;
     this.scene.background = new THREE.Color(0xcfd8e3);
-    (this.scene.fog as THREE.FogExp2).color.setHex(0xcfd8e3);
-    (this.scene.fog as THREE.FogExp2).density = 0.012;
+    this.scene.fog.color.setHex(0xcfd8e3);
+    this.scene.fog.density = 0.012;
     this.camera.position.set(12.5, 13.0, 31.5);
     this.camera.lookAt(-2.2, 9.2, 0.5);
     this.setPhase('title');
   }
 
-  public toggleMute(): void {
+  toggleMute() {
     this.audio.setMuted(!this.audio.muted);
     this.emitHud();
   }
 
-  public getPhase(): GamePhase {
+  getPhase() {
     return this.phase;
   }
 
-  private setPhase(next: GamePhase): void {
+  setPhase(next) {
     this.phase = next;
     document.body.dataset.state = next;
     if (next !== 'playing') {
@@ -508,7 +407,7 @@ export class OfficeRunEngine {
     this.emitHud();
   }
 
-  private clearFloorObjects(): void {
+  clearFloorObjects() {
     for (const body of this.floorStaticBodies) {
       this.world.removeBody(body);
     }
@@ -531,8 +430,7 @@ export class OfficeRunEngine {
     }
     this.thrownTasks = [];
 
-    // Remove architectural floor static meshes (keep playerRig, paperInstanced, pulseRingMesh)
-    const keep = new Set<THREE.Object3D>([
+    const keep = new Set([
       this.playerRig.root,
       this.paperInstanced,
       this.pulseRingMesh,
@@ -547,24 +445,23 @@ export class OfficeRunEngine {
     this.exitPortal = null;
   }
 
-  private loadFloor(index: number): void {
+  loadFloor(index) {
     this.clearFloorObjects();
     this.floorIndex = index;
-    const floor: ArchitecturalFloor = ARCHITECTURAL_FLOORS[index];
+    const floor = this.currentFloors[index];
     this.elapsedFloorSec = 0;
     this.exitUnlockedState = false;
     this.dashTimer = 0;
     this.dashCooldown = 0;
     this.pulseCooldown = 0;
-    this.invulnTimer = 0.6; // brief safe spawn grace
+    this.invulnTimer = 0.6;
 
     this.exteriorGroup.visible = false;
     this.interiorGroup.visible = true;
     this.scene.background = new THREE.Color(0xdcd8cf);
-    (this.scene.fog as THREE.FogExp2).color.setHex(0xdcd8cf);
-    (this.scene.fog as THREE.FogExp2).density = 0.015;
+    this.scene.fog.color.setHex(0xdcd8cf);
+    this.scene.fog.density = 0.015;
 
-    // 1. Floor slab & architectural perimeter trim
     const floorMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: this.textures.floorColor,
@@ -581,7 +478,6 @@ export class OfficeRunEngine {
     floorMesh.receiveShadow = true;
     this.interiorGroup.add(floorMesh);
 
-    // Subtle central axis inlaid carpet/runner (offset 0.02 on Y to avoid Z-fighting)
     const runnerMat = new THREE.MeshStandardMaterial({
       color: 0xa49c8d,
       roughness: 0.9,
@@ -595,18 +491,18 @@ export class OfficeRunEngine {
     runner.receiveShadow = true;
     this.interiorGroup.add(runner);
 
-    // Subtle inlaid directional threshold strips guiding player East toward Exit
     const chevronMat = new THREE.MeshStandardMaterial({
       color: 0x374151,
       roughness: 0.75,
     });
     for (let cx = -floor.roomWidth / 2 + 4; cx <= floor.roomWidth / 2 - 4; cx += 4.5) {
+      const t = (cx + floor.roomWidth / 2) / floor.roomWidth;
+      const cz = floor.playerSpawn.z + (floor.exitPos.z - floor.playerSpawn.z) * t;
       const strip = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.018, 0.14), chevronMat);
-      strip.position.set(cx, 0.028, 0);
+      strip.position.set(cx, 0.028, cz);
       this.interiorGroup.add(strip);
     }
 
-    // Perimeter cantilevered ceiling soffit brackets (keeps central skylight sightline 100% open)
     const beamMat = new THREE.MeshStandardMaterial({
       color: 0x373c44,
       roughness: 0.45,
@@ -620,7 +516,6 @@ export class OfficeRunEngine {
       this.interiorGroup.add(northBracket, southBracket);
     }
 
-    // 2. Walls, Columns & Desks (Visual + Cannon.js static bodies)
     const wallMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: this.textures.wallColor,
@@ -656,20 +551,17 @@ export class OfficeRunEngine {
         wallMesh.castShadow = true;
         wallMesh.receiveShadow = true;
         this.interiorGroup.add(wallMesh);
-        // Only interior partitions pull camera in, perimeter walls on far edge stay readable
         if (w.kind === 'partition') {
           this.wallMeshesForCam.push(wallMesh);
         }
       }
     }
 
-    // 3. Framed Exit Stairwell Portal on East wall (+X)
     const portal = createExitPortalGroup(floor.ceilingHeight);
     portal.group.position.set(floor.roomWidth / 2 - 0.15, 0, floor.exitPos.z);
     this.interiorGroup.add(portal.group);
     this.exitPortal = portal;
 
-    // 4. Green Paper Boxes (Cannon.js dynamic rigid bodies)
     for (const b of floor.boxes) {
       const body = new CANNON.Body({
         mass: 3.5,
@@ -696,7 +588,6 @@ export class OfficeRunEngine {
       });
     }
 
-    // 5. Enemies (3 distinct archetypes)
     for (const esp of floor.enemies) {
       const rig = createEnemyRig(esp.archetype, this.textures);
       rig.root.position.set(esp.x, 0, esp.z);
@@ -717,19 +608,19 @@ export class OfficeRunEngine {
       });
     }
 
-    // 6. Position Player at open spawn facing +X toward the green paper boxes
     this.playerBody.position.set(floor.playerSpawn.x, 0.52, floor.playerSpawn.z);
     this.playerBody.velocity.set(0, 0, 0);
     this.playerYaw = Math.PI / 2;
     this.playerRig.root.position.set(floor.playerSpawn.x, 0, floor.playerSpawn.z);
     this.playerRig.root.rotation.y = this.playerYaw;
 
-    //Snap camera behind-above player cleanly
     this.camLook.set(floor.playerSpawn.x + 2, 1.0, floor.playerSpawn.z);
     this.camPos.set(floor.playerSpawn.x - 6, 10.5, floor.playerSpawn.z + 11.5);
+    this.camera.position.copy(this.camPos);
+    this.camera.lookAt(this.camLook);
   }
 
-  private clearPaperBox(box: ActiveBox, viaAction: boolean): void {
+  clearPaperBox(box, viaAction) {
     if (box.cleared) return;
     box.cleared = true;
     this.world.removeBody(box.body);
@@ -745,7 +636,6 @@ export class OfficeRunEngine {
       this.saveBestScore(this.bestScore);
     }
 
-    // Burst into 18 fluttering white paper sheets!
     this.spawnPaperBurst(box.body.position.x, box.body.position.y + 0.25, box.body.position.z, 18);
     this.audio.playPaperBurst(this.combo);
 
@@ -769,7 +659,7 @@ export class OfficeRunEngine {
     this.emitHud();
   }
 
-  private spawnPaperBurst(x: number, y: number, z: number, count: number): void {
+  spawnPaperBurst(x, y, z, count) {
     for (let i = 0; i < count; i++) {
       const p = this.particles[this.particleCursor];
       this.particleCursor = (this.particleCursor + 1) % MAX_PAPER_PARTICLES;
@@ -795,7 +685,7 @@ export class OfficeRunEngine {
     }
   }
 
-  private triggerPlayerInterruption(archetype: EnemyArchetype, pushFrom: THREE.Vector3): void {
+  triggerPlayerInterruption(archetype, pushFrom) {
     const res = applyDamage(this.hp, 1, this.invulnTimer);
     if (!res.applied) return;
 
@@ -811,7 +701,6 @@ export class OfficeRunEngine {
     this.activeInterruption = lines[Math.floor(Math.random() * lines.length)];
     this.interruptionBannerTimer = 2.4;
 
-    // Knockback away from enemy
     _v1.set(
       this.playerBody.position.x - pushFrom.x,
       0,
@@ -831,12 +720,12 @@ export class OfficeRunEngine {
     }
   }
 
-  private finishRun(outcome: 'victory' | 'defeat'): void {
+  finishRun(outcome) {
     this.outcome = outcome;
     if (outcome === 'victory') {
       this.score += computeFloorClearBonus(
         this.elapsedFloorSec,
-        ARCHITECTURAL_FLOORS[this.floorIndex].timeBonusTargetSec,
+        this.currentFloors[this.floorIndex].timeBonusTargetSec,
       );
       if (this.score > this.bestScore) {
         this.bestScore = this.score;
@@ -847,12 +736,12 @@ export class OfficeRunEngine {
       this.audio.playDefeatSting();
     }
 
-    const snap: EndRunSnapshot = {
+    const snap = {
       outcome,
       score: this.score,
       bestScore: this.bestScore,
-      floorsCleared: outcome === 'victory' ? ARCHITECTURAL_FLOORS.length : this.floorIndex,
-      totalFloors: ARCHITECTURAL_FLOORS.length,
+      floorsCleared: outcome === 'victory' ? this.currentFloors.length : this.floorIndex,
+      totalFloors: this.currentFloors.length,
       boxesCleared: this.totalBoxesClearedRun,
       boxesTotal: this.totalBoxesAcrossFloors,
       elapsedSec: this.elapsedRunSec,
@@ -862,7 +751,7 @@ export class OfficeRunEngine {
     this.onEndRun(snap);
   }
 
-  private scheduleNextFrame(): void {
+  scheduleNextFrame() {
     if (this.disposed) return;
     if (this.isSoftwareGl) {
       this.afterDraw(() => this.tick());
@@ -871,8 +760,8 @@ export class OfficeRunEngine {
     }
   }
 
-  private afterDraw(cb: () => void): void {
-    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+  afterDraw(cb) {
+    const gl = this.renderer.getContext();
     if (!gl || typeof gl.fenceSync !== 'function') {
       this.frameId = window.setTimeout(cb, 80);
       return;
@@ -892,7 +781,7 @@ export class OfficeRunEngine {
     this.frameId = window.setTimeout(poll, 5);
   }
 
-  private tick(): void {
+  tick() {
     if (this.disposed) return;
     const now = performance.now();
     const rawDt = Math.max(0.001, (now - this.lastTimeMs) / 1000);
@@ -920,10 +809,7 @@ export class OfficeRunEngine {
     this.scheduleNextFrame();
   }
 
-  private updateTitlePlaza(
-    dt: number,
-    input: ReturnType<InputManager['sampleFrame']>,
-  ): void {
+  updateTitlePlaza(dt, input) {
     this.titleOrbitTime += dt;
     if (input.dashJustPressed && this.titleDashTimer <= 0) {
       this.titleDashTimer = 0.22;
@@ -988,8 +874,7 @@ export class OfficeRunEngine {
     }
   }
 
-  private updatePlaying(dt: number, input: ReturnType<InputManager['sampleFrame']>): void {
-    // Hitstop freezes simulation physics briefly while visuals/camera shake tick
+  updatePlaying(dt, input) {
     if (this.hitstopTimer > 0) {
       this.hitstopTimer = Math.max(0, this.hitstopTimer - dt);
       this.trauma = Math.max(0, this.trauma - dt * 2.2);
@@ -1017,13 +902,11 @@ export class OfficeRunEngine {
       }
     }
 
-    // Rotate input vector by camera yaw so screen-relative movement feels natural
     const cosY = Math.cos(this.cameraYaw);
     const sinY = Math.sin(this.cameraYaw);
     const worldMoveX = input.moveX * cosY + input.moveZ * sinY;
     const worldMoveZ = -input.moveX * sinY + input.moveZ * cosY;
 
-    // Dash action (Space / Shift / Gamepad A / Cross / Touch Dash)
     if (input.dashJustPressed && this.dashCooldown <= 0) {
       this.dashTimer = 0.22;
       this.dashCooldown = 0.65;
@@ -1037,7 +920,6 @@ export class OfficeRunEngine {
       this.audio.playDash();
     }
 
-    // Paper Pulse AoE Clear (E / F / Gamepad X/Square / Touch Pulse)
     if (input.pulseJustPressed && this.pulseCooldown <= 0) {
       this.pulseCooldown = 2.6;
       this.pulseRingTimer = 0.34;
@@ -1052,7 +934,6 @@ export class OfficeRunEngine {
           this.clearPaperBox(box, true);
         }
       }
-      // Push back nearby interrupting coworkers
       for (const enemy of this.enemies) {
         const dx = enemy.pos.x - px;
         const dz = enemy.pos.z - pz;
@@ -1067,7 +948,6 @@ export class OfficeRunEngine {
       }
     }
 
-    // Player Physics Velocity
     if (this.dashTimer > 0) {
       this.dashTimer = Math.max(0, this.dashTimer - dt);
       const dashSpeed = 16.5;
@@ -1082,7 +962,6 @@ export class OfficeRunEngine {
       this.playerBody.velocity.z += (targetVz - this.playerBody.velocity.z) * accel;
     }
 
-    // Step Cannon.js Physics at fixed 60Hz substeps
     this.physicsAccumulator += dt;
     const fixedStep = 1 / 60;
     let substeps = 0;
@@ -1092,14 +971,12 @@ export class OfficeRunEngine {
       substeps++;
     }
 
-    // Flush any box clears queued by collide events safely outside World.step()
     for (const box of this.boxes) {
       if (box.pendingClear && !box.cleared) {
         this.clearPaperBox(box, true);
       }
     }
 
-    // Sync player visual rig with Cannon body
     const px = this.playerBody.position.x;
     const py = this.playerBody.position.y;
     const pz = this.playerBody.position.z;
@@ -1116,7 +993,6 @@ export class OfficeRunEngine {
     }
     this.playerRig.root.rotation.y = this.playerYaw;
 
-    // Gait-synced limb swing & squash-stretch damping
     const swing = speedHoriz > 0.4 ? Math.sin(this.playerWalkDist * 2.8) * 0.65 : 0;
     this.playerRig.leftLeg.rotation.x = swing;
     this.playerRig.rightLeg.rotation.x = -swing;
@@ -1128,14 +1004,12 @@ export class OfficeRunEngine {
     this.squashXZ += (1 - this.squashXZ) * damp;
     this.playerRig.bodyGroup.scale.set(this.squashXZ, this.squashY, this.squashXZ);
 
-    // Hit flash on player materials
     const flashEmissive = this.hitFlashTimer > 0 ? 0xef4444 : 0x000000;
     for (const mat of this.playerRig.flashMaterials) {
       mat.emissive.setHex(flashEmissive);
       mat.emissiveIntensity = this.hitFlashTimer > 0 ? 0.85 : 0;
     }
 
-    // Sync green paper boxes + check proximity shove/dash clear
     for (const box of this.boxes) {
       if (box.cleared) continue;
       box.mesh.position.set(box.body.position.x, box.body.position.y, box.body.position.z);
@@ -1160,32 +1034,28 @@ export class OfficeRunEngine {
       }
     }
 
-    // Update Pulse ring effect
     if (this.pulseRingTimer > 0) {
       this.pulseRingTimer = Math.max(0, this.pulseRingTimer - dt);
       const progress = 1 - this.pulseRingTimer / 0.34;
       this.pulseRingMesh.position.set(px, 0.06, pz);
       this.pulseRingMesh.scale.setScalar(0.5 + progress * 3.6);
-      (this.pulseRingMesh.material as THREE.MeshBasicMaterial).opacity = (1 - progress) * 0.85;
+      this.pulseRingMesh.material.opacity = (1 - progress) * 0.85;
     } else {
-      (this.pulseRingMesh.material as THREE.MeshBasicMaterial).opacity = 0;
+      this.pulseRingMesh.material.opacity = 0;
     }
 
-    // Update Enemies (3 distinct AI policies + attack token pool)
     this.updateEnemies(dt, px, pz);
     this.updateThrownTasks(dt, px, pz);
     this.updateParticles(dt);
 
-    // Update sunlight target to track player tightly
     this.sunLight.position.set(px + 12, 22, pz + 14);
     this.sunLight.target.position.set(px, 0, pz);
 
-    // Check Exit Portal Unlock & Floor Clear
-    const floor = ARCHITECTURAL_FLOORS[this.floorIndex];
+    const floor = this.currentFloors[this.floorIndex];
     const clearedCount = this.boxes.filter((b) => b.cleared).length;
     const status = evaluateFloorClear(
       this.floorIndex,
-      ARCHITECTURAL_FLOORS.length,
+      this.currentFloors.length,
       clearedCount,
       this.boxes.length,
       { x: px, z: pz },
@@ -1194,7 +1064,7 @@ export class OfficeRunEngine {
 
     if (status === 'advance') {
       this.score += computeFloorClearBonus(this.elapsedFloorSec, floor.timeBonusTargetSec);
-      this.hp = Math.min(this.maxHp, this.hp + 1); // Breath of relief between wings
+      this.hp = Math.min(this.maxHp, this.hp + 1);
       this.audio.playExitUnlock();
       this.loadFloor(this.floorIndex + 1);
       this.emitHud();
@@ -1206,7 +1076,6 @@ export class OfficeRunEngine {
 
     this.updateCamera(dt, input.cameraYawDelta);
 
-    // Throttle React HUD updates to ~10Hz
     this.hudThrottleTimer += dt;
     if (this.hudThrottleTimer >= 0.1) {
       this.hudThrottleTimer = 0;
@@ -1214,8 +1083,8 @@ export class OfficeRunEngine {
     }
   }
 
-  private updateEnemies(dt: number, px: number, pz: number): void {
-    const floor = ARCHITECTURAL_FLOORS[this.floorIndex];
+  updateEnemies(dt, px, pz) {
+    const floor = this.currentFloors[this.floorIndex];
     const halfW = floor.roomWidth / 2 - 0.9;
     const halfD = floor.roomDepth / 2 - 0.9;
     let activeTokens = this.enemies.filter((e) => e.hasToken).length;
@@ -1232,7 +1101,6 @@ export class OfficeRunEngine {
 
       if (enemy.state === 'patrol') {
         if (enemy.archetype === 'intern') {
-          // Chaser: weaves smoothly toward player
           const speed = 3.9 + this.floorIndex * 0.45;
           enemy.vel.set(dirX * speed, 0, dirZ * speed);
           if (distToPlayer < 2.6 && enemy.cooldown <= 0 && activeTokens < maxTokens) {
@@ -1244,7 +1112,6 @@ export class OfficeRunEngine {
             this.audio.playTelegraph();
           }
         } else if (enemy.archetype === 'manager') {
-          // Line-of-sight axis aligner + charger
           const alignAxisZ = Math.abs(dx) > Math.abs(dz);
           const speed = 2.8 + this.floorIndex * 0.3;
           if (alignAxisZ) {
@@ -1262,7 +1129,6 @@ export class OfficeRunEngine {
             this.audio.playTelegraph();
           }
         } else {
-          // Compliance officer: kites at 6m orbit radius & throws Urgent Task folders
           const desiredDist = 6.2;
           const radial = distToPlayer < desiredDist - 1.0 ? -1 : distToPlayer > desiredDist + 1.0 ? 1 : 0;
           const speed = 3.1;
@@ -1315,7 +1181,6 @@ export class OfficeRunEngine {
           }
         }
       } else {
-        // recover
         enemy.vel.multiplyScalar(0.82);
         enemy.stateTimer -= dt;
         if (enemy.stateTimer <= 0) {
@@ -1323,7 +1188,6 @@ export class OfficeRunEngine {
         }
       }
 
-      // Move enemy & keep inside architectural room bounds + avoid column overlap
       enemy.pos.x = THREE.MathUtils.clamp(enemy.pos.x + enemy.vel.x * dt, -halfW, halfW);
       enemy.pos.z = THREE.MathUtils.clamp(enemy.pos.z + enemy.vel.z * dt, -halfD, halfD);
 
@@ -1364,9 +1228,8 @@ export class OfficeRunEngine {
       enemy.rig.leftArm.rotation.x = enemy.state === 'windup' ? -1.4 : -swing * 0.7;
       enemy.rig.rightArm.rotation.x = enemy.state === 'windup' ? -1.4 : swing * 0.7;
 
-      // Telegraph ring visibility
       if (enemy.rig.telegraphRing) {
-        const ringMat = enemy.rig.telegraphRing.material as THREE.MeshBasicMaterial;
+        const ringMat = enemy.rig.telegraphRing.material;
         if (enemy.state === 'windup') {
           ringMat.opacity = 0.85;
           enemy.rig.telegraphRing.scale.setScalar(1.0 + Math.sin(performance.now() * 0.02) * 0.15);
@@ -1378,7 +1241,6 @@ export class OfficeRunEngine {
         }
       }
 
-      // Check collision with player (contact causes Task Interruption unless player is dashing)
       const hitDist = Math.hypot(enemy.pos.x - px, enemy.pos.z - pz);
       if (hitDist < 0.98 && this.dashTimer <= 0) {
         this.triggerPlayerInterruption(enemy.archetype, enemy.pos);
@@ -1386,7 +1248,7 @@ export class OfficeRunEngine {
     }
   }
 
-  private spawnThrownTask(origin: THREE.Vector3, tx: number, tz: number): void {
+  spawnThrownTask(origin, tx, tz) {
     const folderGroup = new THREE.Group();
     const folderMat = new THREE.MeshStandardMaterial({
       color: 0xef4444,
@@ -1426,7 +1288,7 @@ export class OfficeRunEngine {
     });
   }
 
-  private updateThrownTasks(dt: number, px: number, pz: number): void {
+  updateThrownTasks(dt, px, pz) {
     for (let i = this.thrownTasks.length - 1; i >= 0; i--) {
       const task = this.thrownTasks[i];
       if (!task.active) continue;
@@ -1455,7 +1317,7 @@ export class OfficeRunEngine {
     }
   }
 
-  private updateParticles(dt: number): void {
+  updateParticles(dt) {
     let dirty = false;
     for (let i = 0; i < MAX_PAPER_PARTICLES; i++) {
       const p = this.particles[i];
@@ -1469,7 +1331,6 @@ export class OfficeRunEngine {
         this.paperInstanced.setMatrixAt(i, _dummy.matrix);
         continue;
       }
-      // Fluttering paper aerodynamics
       p.vel.y -= 11.5 * dt;
       p.vel.x *= 1 - 1.6 * dt;
       p.vel.z *= 1 - 1.6 * dt;
@@ -1496,7 +1357,7 @@ export class OfficeRunEngine {
     }
   }
 
-  private updateCamera(dt: number, yawDelta: number): void {
+  updateCamera(dt, yawDelta) {
     this.cameraYaw += yawDelta * 1.45 * dt;
 
     const px = this.playerBody.position.x;
@@ -1509,7 +1370,6 @@ export class OfficeRunEngine {
     const desiredZ = pz + Math.cos(this.cameraYaw) * dist;
     const desiredPos = _v2.set(desiredX, height, desiredZ);
 
-    // Wall pull-in raycast check so camera never clips behind tall partitions
     if (this.wallMeshesForCam.length > 0) {
       _rayDir.copy(desiredPos).sub(lookTarget);
       const maxLen = _rayDir.length();
@@ -1537,14 +1397,14 @@ export class OfficeRunEngine {
     this.camera.lookAt(this.camLook);
   }
 
-  private emitHud(controllerBrand: ControllerBrand = 'none'): void {
-    const floor = ARCHITECTURAL_FLOORS[this.floorIndex] || ARCHITECTURAL_FLOORS[0];
+  emitHud(controllerBrand = 'none') {
+    const floor = this.currentFloors[this.floorIndex] || this.currentFloors[0];
     const boxesCleared = this.boxes.filter((b) => b.cleared).length;
     const boxesTotal = this.boxes.length || floor.boxes.length;
     this.onHudUpdate({
       phase: this.phase,
       floorIndex: this.floorIndex,
-      totalFloors: ARCHITECTURAL_FLOORS.length,
+      totalFloors: this.currentFloors.length,
       floorName: floor.name,
       floorPrinciple: floor.principle,
       hp: this.hp,
@@ -1565,7 +1425,7 @@ export class OfficeRunEngine {
     });
   }
 
-  public dispose(): void {
+  dispose() {
     this.disposed = true;
     cancelAnimationFrame(this.frameId);
     clearTimeout(this.frameId);

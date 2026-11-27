@@ -1,21 +1,11 @@
-import React, { useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
-interface TouchControlsProps {
-  onMove: (x: number, z: number) => void;
-  onDash: () => void;
-  onPulse: () => void;
-}
-
-export const TouchControls: React.FC<TouchControlsProps> = ({
-  onMove,
-  onDash,
-  onPulse,
-}) => {
-  const padRef = useRef<HTMLDivElement | null>(null);
+export const TouchControls = ({ onMove, onDash, onPulse }) => {
+  const padRef = useRef(null);
   const [knobOffset, setKnobOffset] = useState({ x: 0, y: 0 });
-  const activePointerId = useRef<number | null>(null);
+  const activePointerId = useRef(null);
 
-  const updateStick = (clientX: number, clientY: number) => {
+  const updateStick = (clientX, clientY) => {
     const el = padRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
@@ -41,7 +31,6 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
 
   return (
     <div className="md:hidden fixed inset-x-0 bottom-0 z-25 pointer-events-none flex items-end justify-between p-4 pb-5">
-      {/* Left Virtual Thumbstick */}
       <div
         ref={padRef}
         role="group"
@@ -68,7 +57,6 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
         />
       </div>
 
-      {/* Right Action Buttons (>= 56px touch targets) */}
       <div className="pointer-events-auto flex items-center gap-3">
         <button
           type="button"

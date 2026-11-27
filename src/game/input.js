@@ -1,20 +1,6 @@
-import { normalizeMoveVector } from './rules';
-import type { ControllerBrand } from './types';
+import { normalizeMoveVector } from './rules.js';
 
-export interface InputFrame {
-  moveX: number;
-  moveZ: number;
-  cameraYawDelta: number;
-  dashJustPressed: boolean;
-  pulseJustPressed: boolean;
-  pauseJustPressed: boolean;
-  muteJustPressed: boolean;
-  restartJustPressed: boolean;
-  confirmJustPressed: boolean;
-  controllerBrand: ControllerBrand;
-}
-
-export function detectControllerBrand(id: string): ControllerBrand {
+export function detectControllerBrand(id) {
   const lower = id.toLowerCase();
   if (
     lower.includes('playstation') ||
@@ -37,22 +23,15 @@ export function detectControllerBrand(id: string): ControllerBrand {
 }
 
 export class InputManager {
-  private keysHeld = new Set<string>();
-  private justPressedKeys = new Set<string>();
-  private touchMove = { x: 0, z: 0 };
-  private virtualDashQueued = false;
-  private virtualPulseQueued = false;
-  private prevGamepadButtons: boolean[] = [];
-  private detectedBrand: ControllerBrand = 'none';
-
-  private onKeyDownBound: (e: KeyboardEvent) => void;
-  private onKeyUpBound: (e: KeyboardEvent) => void;
-  private onBlurBound: () => void;
-  private onVisibilityBound: () => void;
-  private onGamepadConnectedBound: (e: GamepadEvent) => void;
-  private onGamepadDisconnectedBound: () => void;
-
   constructor() {
+    this.keysHeld = new Set();
+    this.justPressedKeys = new Set();
+    this.touchMove = { x: 0, z: 0 };
+    this.virtualDashQueued = false;
+    this.virtualPulseQueued = false;
+    this.prevGamepadButtons = [];
+    this.detectedBrand = 'none';
+
     this.onKeyDownBound = (e) => {
       const code = e.code;
       if (
@@ -100,7 +79,7 @@ export class InputManager {
     window.addEventListener('gamepaddisconnected', this.onGamepadDisconnectedBound);
   }
 
-  public clearAllHeld(): void {
+  clearAllHeld() {
     this.keysHeld.clear();
     this.justPressedKeys.clear();
     this.touchMove.x = 0;
@@ -109,20 +88,20 @@ export class InputManager {
     this.virtualPulseQueued = false;
   }
 
-  public setTouchMove(x: number, z: number): void {
+  setTouchMove(x, z) {
     this.touchMove.x = x;
     this.touchMove.z = z;
   }
 
-  public queueTouchDash(): void {
+  queueTouchDash() {
     this.virtualDashQueued = true;
   }
 
-  public queueTouchPulse(): void {
+  queueTouchPulse() {
     this.virtualPulseQueued = true;
   }
 
-  private findActiveControllerBrand(): ControllerBrand {
+  findActiveControllerBrand() {
     if (typeof navigator === 'undefined' || !navigator.getGamepads) return 'none';
     const pads = navigator.getGamepads();
     for (const pad of pads) {
@@ -133,8 +112,7 @@ export class InputManager {
     return 'none';
   }
 
-  public sampleFrame(): InputFrame {
-    // Keyboard movement
+  sampleFrame() {
     let kx = 0;
     let kz = 0;
     if (this.keysHeld.has('KeyA') || this.keysHeld.has('ArrowLeft')) kx -= 1;
@@ -165,12 +143,11 @@ export class InputManager {
     let confirmJustPressed =
       this.justPressedKeys.has('Enter') || this.justPressedKeys.has('Space');
 
-    // Poll Xbox / PlayStation / Standard Gamepad API
     let gx = 0;
     let gz = 0;
     if (typeof navigator !== 'undefined' && navigator.getGamepads) {
       const pads = navigator.getGamepads();
-      let activePad: Gamepad | null = null;
+      let activePad = null;
       for (const p of pads) {
         if (p && p.connected) {
           activePad = p;
@@ -191,28 +168,24 @@ export class InputManager {
           cameraYawDelta -= ax2 * 1.4;
         }
 
-        // D-Pad (standard mapping buttons 12..15)
         if (activePad.buttons[14]?.pressed) gx -= 1;
         if (activePad.buttons[15]?.pressed) gx += 1;
         if (activePad.buttons[12]?.pressed) gz -= 1;
         if (activePad.buttons[13]?.pressed) gz += 1;
 
-        const isEdge = (btnIdx: number): boolean => {
+        const isEdge = (btnIdx) => {
           const pressed = Boolean(activePad?.buttons[btnIdx]?.pressed);
           const was = this.prevGamepadButtons[btnIdx] ?? false;
           return pressed && !was;
         };
 
-        // 0: Xbox A / PS Cross -> Dash + Confirm
         if (isEdge(0)) {
           dashJustPressed = true;
           confirmJustPressed = true;
         }
-        // 2: Xbox X / PS Square OR 1: Xbox B / PS Circle -> Paper Pulse
         if (isEdge(2) || isEdge(1) || isEdge(5)) {
           pulseJustPressed = true;
         }
-        // 9: Start / Options -> Pause
         if (isEdge(9)) {
           pauseJustPressed = true;
         }
@@ -250,7 +223,7 @@ export class InputManager {
     };
   }
 
-  public dispose(): void {
+  dispose() {
     window.removeEventListener('keydown', this.onKeyDownBound);
     window.removeEventListener('keyup', this.onKeyUpBound);
     window.removeEventListener('blur', this.onBlurBound);

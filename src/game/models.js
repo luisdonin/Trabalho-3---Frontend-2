@@ -1,23 +1,6 @@
 import * as THREE from 'three';
-import type { ProceduralTextureSet } from './textures';
-import type { EnemyArchetype } from './types';
 
-export interface CharacterLimbRig {
-  root: THREE.Group;
-  bodyGroup: THREE.Group;
-  leftArm: THREE.Object3D;
-  rightArm: THREE.Object3D;
-  leftLeg: THREE.Object3D;
-  rightLeg: THREE.Object3D;
-  telegraphRing?: THREE.Mesh;
-  flashMaterials: THREE.MeshStandardMaterial[];
-}
-
-function createContactShadow(
-  texture: THREE.CanvasTexture,
-  radius: number,
-  opacity = 0.42,
-): THREE.Mesh {
+function createContactShadow(texture, radius, opacity = 0.42) {
   const geo = new THREE.CircleGeometry(radius, 24);
   geo.rotateX(-Math.PI / 2);
   const mat = new THREE.MeshBasicMaterial({
@@ -31,20 +14,18 @@ function createContactShadow(
   return mesh;
 }
 
-export function createPlayerRig(textures: ProceduralTextureSet): CharacterLimbRig {
+export function createPlayerRig(textures) {
   const root = new THREE.Group();
   const bodyGroup = new THREE.Group();
   root.add(bodyGroup);
 
-  const flashMaterials: THREE.MeshStandardMaterial[] = [];
+  const flashMaterials = [];
 
-  // Gold head material (Screenshot 2: gold circle head)
   const goldMat = new THREE.MeshStandardMaterial({
     color: 0xe3b341,
     roughness: 0.24,
     metalness: 0.72,
   });
-  // Grey diamond architectural torso material (Screenshot 2: grey diamond torso)
   const slateMat = new THREE.MeshStandardMaterial({
     color: 0xa4acb5,
     roughness: 0.62,
@@ -62,7 +43,6 @@ export function createPlayerRig(textures: ProceduralTextureSet): CharacterLimbRi
   });
   flashMaterials.push(goldMat, slateMat, darkTrimMat, accentMat);
 
-  // 1. Legs (pivoted at hip y = 0.64)
   const legGeo = new THREE.CapsuleGeometry(0.085, 0.38, 6, 12);
   const leftLeg = new THREE.Group();
   leftLeg.position.set(-0.14, 0.62, 0);
@@ -79,7 +59,6 @@ export function createPlayerRig(textures: ProceduralTextureSet): CharacterLimbRi
   rightLeg.add(rightLegMesh);
   bodyGroup.add(leftLeg, rightLeg);
 
-  // 2. Diamond Extruded Architectural Torso
   const diamondShape = new THREE.Shape();
   diamondShape.moveTo(0, 0.34);
   diamondShape.lineTo(0.3, 0);
@@ -101,13 +80,11 @@ export function createPlayerRig(textures: ProceduralTextureSet): CharacterLimbRi
   torsoMesh.receiveShadow = true;
   bodyGroup.add(torsoMesh);
 
-  // 3. Lanyard / Tie Accent
   const tieGeo = new THREE.BoxGeometry(0.08, 0.32, 0.04);
   const tieMesh = new THREE.Mesh(tieGeo, accentMat);
   tieMesh.position.set(0, 0.94, 0.16);
   bodyGroup.add(tieMesh);
 
-  // 4. Drafting tube slung on back
   const tubeGeo = new THREE.CylinderGeometry(0.055, 0.055, 0.72, 12);
   const tubeMesh = new THREE.Mesh(tubeGeo, darkTrimMat);
   tubeMesh.position.set(-0.04, 1.0, -0.17);
@@ -115,7 +92,6 @@ export function createPlayerRig(textures: ProceduralTextureSet): CharacterLimbRi
   tubeMesh.castShadow = true;
   bodyGroup.add(tubeMesh);
 
-  // 5. Arms (pivoted at shoulder)
   const armGeo = new THREE.CapsuleGeometry(0.068, 0.34, 6, 10);
   const leftArm = new THREE.Group();
   leftArm.position.set(-0.34, 1.12, 0);
@@ -132,7 +108,6 @@ export function createPlayerRig(textures: ProceduralTextureSet): CharacterLimbRi
   rightArm.add(rightArmMesh);
   bodyGroup.add(leftArm, rightArm);
 
-  // 6. Gold Sphere Head + Drafting Visor Glasses
   const headGeo = new THREE.SphereGeometry(0.24, 24, 20);
   const headMesh = new THREE.Mesh(headGeo, goldMat);
   headMesh.position.set(0, 1.54, 0);
@@ -144,7 +119,6 @@ export function createPlayerRig(textures: ProceduralTextureSet): CharacterLimbRi
   visorMesh.position.set(0, 1.56, 0.18);
   bodyGroup.add(visorMesh);
 
-  // 7. Ground Contact Shadow
   root.add(createContactShadow(textures.contactShadow, 0.56, 0.45));
 
   return {
@@ -158,12 +132,7 @@ export function createPlayerRig(textures: ProceduralTextureSet): CharacterLimbRi
   };
 }
 
-export function createPaperBoxRig(
-  w: number,
-  h: number,
-  d: number,
-  textures: ProceduralTextureSet,
-): THREE.Group {
+export function createPaperBoxRig(w, h, d, textures) {
   const group = new THREE.Group();
 
   const greenBoxMat = new THREE.MeshStandardMaterial({
@@ -194,7 +163,6 @@ export function createPaperBoxRig(
     metalness: 0.0,
   });
 
-  // 1. Main green corrugated box body (centered at 0,0,0 for Cannon body sync)
   const baseH = h * 0.82;
   const bodyGeo = new THREE.BoxGeometry(w, baseH, d);
   const bodyMesh = new THREE.Mesh(bodyGeo, greenBoxMat);
@@ -203,7 +171,6 @@ export function createPaperBoxRig(
   bodyMesh.receiveShadow = true;
   group.add(bodyMesh);
 
-  // 2. Stepped architectural collar rim (open-top banker box filled with paper)
   const rimH = h * 0.14;
   const rimGeo = new THREE.BoxGeometry(w * 1.04, rimH, d * 1.04);
   const rimMesh = new THREE.Mesh(rimGeo, lidMat);
@@ -211,21 +178,18 @@ export function createPaperBoxRig(
   rimMesh.castShadow = true;
   group.add(rimMesh);
 
-  // 3. White stacked paper reams rising out of the green box
   const paperGeo = new THREE.BoxGeometry(w * 0.86, h * 0.24, d * 0.86);
   const paperMesh = new THREE.Mesh(paperGeo, paperMat);
   paperMesh.position.y = h * 0.38;
   paperMesh.castShadow = true;
   group.add(paperMesh);
 
-  // 4. Loose top sheet slightly rotated for organic readability
   const topSheetGeo = new THREE.BoxGeometry(w * 0.72, 0.025, d * 0.56);
   const topSheetMesh = new THREE.Mesh(topSheetGeo, paperMat);
   topSheetMesh.position.set(0.03, h * 0.51, -0.02);
   topSheetMesh.rotation.y = 0.22;
   group.add(topSheetMesh);
 
-  // 5. Brushed steel archival clasp clips on front/back
   const clipGeo = new THREE.BoxGeometry(0.18, 0.08, 0.04);
   const frontClip = new THREE.Mesh(clipGeo, clipMat);
   frontClip.position.set(0, h * 0.28, d * 0.53);
@@ -236,15 +200,12 @@ export function createPaperBoxRig(
   return group;
 }
 
-export function createEnemyRig(
-  archetype: EnemyArchetype,
-  textures: ProceduralTextureSet,
-): CharacterLimbRig {
+export function createEnemyRig(archetype, textures) {
   const root = new THREE.Group();
   const bodyGroup = new THREE.Group();
   root.add(bodyGroup);
 
-  const flashMaterials: THREE.MeshStandardMaterial[] = [];
+  const flashMaterials = [];
 
   const suitColor =
     archetype === 'intern'
@@ -280,7 +241,6 @@ export function createEnemyRig(
   const scale = archetype === 'compliance' ? 1.12 : archetype === 'manager' ? 1.06 : 0.94;
   bodyGroup.scale.setScalar(scale);
 
-  // Legs
   const legGeo = new THREE.CapsuleGeometry(0.08, 0.36, 6, 10);
   const leftLeg = new THREE.Group();
   leftLeg.position.set(-0.13, 0.6, 0);
@@ -297,7 +257,6 @@ export function createEnemyRig(
   rightLeg.add(rlMesh);
   bodyGroup.add(leftLeg, rightLeg);
 
-  // Distinct torso geometry per archetype
   const torsoWidth = archetype === 'manager' ? 0.56 : archetype === 'compliance' ? 0.48 : 0.42;
   const torsoShape = new THREE.Shape();
   torsoShape.moveTo(-torsoWidth * 0.5, -0.28);
@@ -319,7 +278,6 @@ export function createEnemyRig(
   torsoMesh.castShadow = true;
   bodyGroup.add(torsoMesh);
 
-  // Arms
   const armGeo = new THREE.CapsuleGeometry(0.065, 0.34, 6, 10);
   const leftArm = new THREE.Group();
   leftArm.position.set(-torsoWidth * 0.68, 1.12, 0);
@@ -333,20 +291,16 @@ export function createEnemyRig(
   raMesh.position.y = -0.18;
   rightArm.add(raMesh);
 
-  // Archetype-specific held prop & headwear
   if (archetype === 'intern') {
-    // Clipboard in right hand
     const clipBoard = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.03, 0.34), propMat);
     clipBoard.position.set(0, -0.35, 0.16);
     rightArm.add(clipBoard);
   } else if (archetype === 'manager') {
-    // Megaphone / Urgent Task tablet
     const cone = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.32, 14), propMat);
     cone.rotation.x = Math.PI / 2;
     cone.position.set(0, -0.3, 0.22);
     rightArm.add(cone);
   } else {
-    // Red sash + briefcase
     const sash = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.09, 0.31), headMat);
     sash.position.set(0, 0.96, 0);
     sash.rotation.z = 0.52;
@@ -358,25 +312,21 @@ export function createEnemyRig(
 
   bodyGroup.add(leftArm, rightArm);
 
-  // Head
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 18, 16), headMat);
   head.position.set(0, 1.48, 0);
   head.castShadow = true;
   bodyGroup.add(head);
 
   if (archetype === 'compliance') {
-    // Architectural hard-hat brim
     const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.3, 0.06, 16), trimMat);
     brim.position.set(0, 1.63, 0);
     bodyGroup.add(brim);
   } else if (archetype === 'manager') {
-    // Sharp red tie
     const tie = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.28, 0.04), propMat);
     tie.position.set(0, 0.94, 0.15);
     bodyGroup.add(tie);
   }
 
-  // Telegraph ring (lights up during windup before charge / throw)
   const ringGeo = new THREE.RingGeometry(0.55, 0.78, 28);
   ringGeo.rotateX(-Math.PI / 2);
   const ringMat = new THREE.MeshBasicMaterial({
@@ -403,11 +353,7 @@ export function createEnemyRig(
   };
 }
 
-export function createArchitecturalColumn(
-  height: number,
-  width: number,
-  textures: ProceduralTextureSet,
-): THREE.Group {
+export function createArchitecturalColumn(height, width, textures) {
   const group = new THREE.Group();
   const concreteMat = new THREE.MeshStandardMaterial({
     color: 0xe6e2d8,
@@ -422,24 +368,20 @@ export function createArchitecturalColumn(
     metalness: 0.65,
   });
 
-  // 1. Plinth base
   const plinth = new THREE.Mesh(new THREE.BoxGeometry(width * 1.18, 0.32, width * 1.18), revealMat);
   plinth.position.y = 0.16;
   plinth.castShadow = true;
   plinth.receiveShadow = true;
 
-  // 2. Main shaft
   const shaftH = height - 0.56;
   const shaft = new THREE.Mesh(new THREE.BoxGeometry(width, shaftH, width), concreteMat);
   shaft.position.y = 0.32 + shaftH * 0.5;
   shaft.castShadow = true;
   shaft.receiveShadow = true;
 
-  // 3. Brass/steel datum reveal collar at 1.1m human datum height
   const datumBand = new THREE.Mesh(new THREE.BoxGeometry(width * 1.05, 0.08, width * 1.05), revealMat);
   datumBand.position.y = 1.1;
 
-  // 4. Capital
   const capital = new THREE.Mesh(new THREE.BoxGeometry(width * 1.24, 0.24, width * 1.24), concreteMat);
   capital.position.y = height - 0.12;
   capital.castShadow = true;
@@ -448,12 +390,7 @@ export function createArchitecturalColumn(
   return group;
 }
 
-export function createArchitecturalDesk(
-  w: number,
-  h: number,
-  d: number,
-  textures: ProceduralTextureSet,
-): THREE.Group {
+export function createArchitecturalDesk(w, h, d, textures) {
   const group = new THREE.Group();
   const oakMat = new THREE.MeshStandardMaterial({
     color: 0x9c734b,
@@ -471,13 +408,11 @@ export function createArchitecturalDesk(
     roughness: 0.9,
   });
 
-  // 1. Tabletop slab
   const top = new THREE.Mesh(new THREE.BoxGeometry(w, 0.09, d), oakMat);
   top.position.y = h - 0.045;
   top.castShadow = true;
   top.receiveShadow = true;
 
-  // 2. Steel trestle legs
   const legGeo = new THREE.BoxGeometry(0.1, h - 0.09, d * 0.82);
   const leftTrestle = new THREE.Mesh(legGeo, steelMat);
   leftTrestle.position.set(-w * 0.42, (h - 0.09) * 0.5, 0);
@@ -486,7 +421,6 @@ export function createArchitecturalDesk(
   rightTrestle.position.set(w * 0.42, (h - 0.09) * 0.5, 0);
   rightTrestle.castShadow = true;
 
-  // 3. Rolled blueprint / drafting sheet on tabletop
   const sheet = new THREE.Mesh(new THREE.BoxGeometry(w * 0.32, 0.015, d * 0.55), paperMat);
   sheet.position.set(-w * 0.15, h + 0.01, 0.04);
   sheet.rotation.y = 0.08;
@@ -498,11 +432,7 @@ export function createArchitecturalDesk(
   return group;
 }
 
-export function createExitPortalGroup(height: number): {
-  group: THREE.Group;
-  portalGlowMat: THREE.MeshStandardMaterial;
-  beaconLight: THREE.PointLight;
-} {
+export function createExitPortalGroup(height) {
   const group = new THREE.Group();
 
   const frameMat = new THREE.MeshStandardMaterial({
@@ -522,7 +452,6 @@ export function createExitPortalGroup(height: number): {
     roughness: 0.5,
   });
 
-  // Framed architectural doorway jambs + lintel (never a floating bare door)
   const jambGeo = new THREE.BoxGeometry(0.45, 3.0, 0.65);
   const leftJamb = new THREE.Mesh(jambGeo, frameMat);
   leftJamb.position.set(0, 1.5, -1.45);
@@ -552,8 +481,7 @@ export function createExitPortalGroup(height: number): {
   return { group, portalGlowMat, beaconLight };
 }
 
-export function createOfficeTowerExterior(textures: ProceduralTextureSet): THREE.Group {
-  // Architectural skyscraper + sunlit plaza inspired by Screenshot 1's Start Screen sketch
+export function createOfficeTowerExterior(textures) {
   const group = new THREE.Group();
 
   const plazaMat = new THREE.MeshStandardMaterial({
@@ -584,26 +512,22 @@ export function createOfficeTowerExterior(textures: ProceduralTextureSet): THREE
     roughness: 0.92,
   });
 
-  // Expansive ground lawn extending toward fog horizon
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), grassMat);
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.04;
   ground.receiveShadow = true;
   group.add(ground);
 
-  // Travertine plaza terrace (offset >= 0.02 above grass)
   const plaza = new THREE.Mesh(new THREE.BoxGeometry(36, 0.22, 34), plazaMat);
   plaza.position.set(0, 0.07, 2);
   plaza.receiveShadow = true;
   group.add(plaza);
 
-  // Axial procession walkway leading to tower entrance
   const walkway = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.26, 20), concreteMat);
   walkway.position.set(0, 0.09, 14);
   walkway.receiveShadow = true;
   group.add(walkway);
 
-  // Subtle green architectural threshold guide markers along the axial walkway
   const guideMat = new THREE.MeshStandardMaterial({
     color: 0x15803d,
     emissive: 0x14532d,
@@ -616,14 +540,12 @@ export function createOfficeTowerExterior(textures: ProceduralTextureSet): THREE
     group.add(marker);
   }
 
-  // Multi-story tower podium + curtain-wall shaft + rooftop penthouse (Screenshot 1)
   const podium = new THREE.Mesh(new THREE.BoxGeometry(11.4, 3.2, 10.4), concreteMat);
   podium.position.set(0, 1.6, -4);
   podium.castShadow = true;
   podium.receiveShadow = true;
   group.add(podium);
 
-  // Framed glass-and-emerald welcoming front entrance under the canopy
   const leftDoorJamb = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.9, 0.55), steelMat);
   leftDoorJamb.position.set(-1.75, 1.45, 1.38);
   const rightDoorJamb = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.9, 0.55), steelMat);
@@ -660,16 +582,14 @@ export function createOfficeTowerExterior(textures: ProceduralTextureSet): THREE
   parapet.position.set(0, 21.4, -4);
   group.add(parapet);
 
-  // Rooftop mechanical volume + skylight prism matching Screenshot 1's rooftop cube
   const penthouse = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.2, 3.8), concreteMat);
   penthouse.position.set(-0.6, 22.7, -4.2);
   penthouse.castShadow = true;
   group.add(penthouse);
 
-  // Stylized architectural trees lining the plaza (3-part composite each)
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6d5039, roughness: 0.9 });
   const canopyMat = new THREE.MeshStandardMaterial({ color: 0x2f7a47, roughness: 0.78 });
-  const treeCoords: Array<[number, number, number]> = [
+  const treeCoords = [
     [-6.5, 6.5, 1.05],
     [-6.5, 11.5, 0.92],
     [-6.5, 16.5, 1.1],

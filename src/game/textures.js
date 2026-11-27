@@ -1,28 +1,14 @@
 import * as THREE from 'three';
 
-export interface ProceduralTextureSet {
-  floorColor: THREE.CanvasTexture;
-  floorBump: THREE.CanvasTexture;
-  wallColor: THREE.CanvasTexture;
-  wallBump: THREE.CanvasTexture;
-  boxColor: THREE.CanvasTexture;
-  boxBump: THREE.CanvasTexture;
-  paperStackColor: THREE.CanvasTexture;
-  facadeColor: THREE.CanvasTexture;
-  contactShadow: THREE.CanvasTexture;
-  dispose: () => void;
-}
-
-function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+function makeCanvas(w, h) {
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
-  const ctx = canvas.getContext('2d')!;
+  const ctx = canvas.getContext('2d');
   return [canvas, ctx];
 }
 
-export function createProceduralTextures(maxAnisotropy: number): ProceduralTextureSet {
-  // 1. Architectural Travertine / Module Grid Floor (6m structural module vibe)
+export function createProceduralTextures(maxAnisotropy) {
   const [fCanvas, fCtx] = makeCanvas(512, 512);
   fCtx.fillStyle = '#c8c1b4';
   fCtx.fillRect(0, 0, 512, 512);
@@ -33,7 +19,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     fCtx.fillStyle = Math.random() > 0.5 ? 'rgba(155,148,136,0.22)' : 'rgba(242,238,230,0.2)';
     fCtx.fillRect(x, y, s, s);
   }
-  // Module joints (2x2 stone slabs per tile)
   fCtx.strokeStyle = 'rgba(105, 99, 89, 0.42)';
   fCtx.lineWidth = 3;
   fCtx.strokeRect(1.5, 1.5, 509, 509);
@@ -52,7 +37,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   floorColor.repeat.set(8, 8);
   floorColor.anisotropy = maxAnisotropy;
 
-  // Floor Bump Map (linear)
   const [fbCanvas, fbCtx] = makeCanvas(256, 256);
   fbCtx.fillStyle = '#909090';
   fbCtx.fillRect(0, 0, 256, 256);
@@ -69,7 +53,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   floorBump.wrapT = THREE.RepeatWrapping;
   floorBump.repeat.set(8, 8);
 
-  // 2. Architectural Board-Formed Concrete Wall with Horizontal Datum Line
   const [wCanvas, wCtx] = makeCanvas(512, 512);
   wCtx.fillStyle = '#e8e4da';
   wCtx.fillRect(0, 0, 512, 512);
@@ -83,7 +66,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     wCtx.lineTo(512, y);
     wCtx.stroke();
   }
-  // Datum stripe near lower third (101 Things: Datum unifies composition)
   wCtx.fillStyle = '#3a3f47';
   wCtx.fillRect(0, 355, 512, 14);
   const wallColor = new THREE.CanvasTexture(wCanvas);
@@ -105,16 +87,13 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   wallBump.wrapS = THREE.RepeatWrapping;
   wallBump.wrapT = THREE.RepeatWrapping;
 
-  // 3. Green Archival Paper Box Texture
   const [bCanvas, bCtx] = makeCanvas(256, 256);
   bCtx.fillStyle = '#15803d';
   bCtx.fillRect(0, 0, 256, 256);
-  // Subtle corrugated vertical ribs
   for (let x = 0; x < 256; x += 8) {
     bCtx.fillStyle = x % 16 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.06)';
     bCtx.fillRect(x, 0, 4, 256);
   }
-  // Label badge outline on box face
   bCtx.fillStyle = '#f5f2ea';
   bCtx.fillRect(68, 92, 120, 56);
   bCtx.strokeStyle = '#14532d';
@@ -138,7 +117,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   boxBump.wrapS = THREE.RepeatWrapping;
   boxBump.wrapT = THREE.RepeatWrapping;
 
-  // 4. Stacked Paper Ream Edges
   const [pCanvas, pCtx] = makeCanvas(128, 128);
   pCtx.fillStyle = '#f8f6f0';
   pCtx.fillRect(0, 0, 128, 128);
@@ -149,7 +127,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   const paperStackColor = new THREE.CanvasTexture(pCanvas);
   paperStackColor.colorSpace = THREE.SRGBColorSpace;
 
-  // 5. Curtain-Wall Office Tower Facade (Title Screen Building matching Screenshot 1)
   const [tCanvas, tCtx] = makeCanvas(512, 512);
   tCtx.fillStyle = '#2d3b4a';
   tCtx.fillRect(0, 0, 512, 512);
@@ -164,7 +141,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
       tCtx.fillRect(c * cw + 6, r * rh + 6, cw - 12, rh - 14);
     }
   }
-  // Crisp architectural mullions
   tCtx.strokeStyle = '#d4d0c5';
   tCtx.lineWidth = 6;
   for (let c = 0; c <= cols; c++) {
@@ -183,7 +159,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   facadeColor.colorSpace = THREE.SRGBColorSpace;
   facadeColor.anisotropy = maxAnisotropy;
 
-  // 6. Soft Radial Contact Shadow Disc
   const [sCanvas, sCtx] = makeCanvas(128, 128);
   const grad = sCtx.createRadialGradient(64, 64, 6, 64, 64, 62);
   grad.addColorStop(0, 'rgba(18, 20, 24, 0.58)');
