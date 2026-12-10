@@ -49,10 +49,10 @@ export const TitleOverlay = ({ bestScore, controllerBrand, onStart }) => {
             <div className="px-4 py-3 bg-[#15803d] text-[#f9f7f1] border-2 border-[#1d2127] flex items-center justify-between gap-3">
               <div>
                 <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#bbf7d0]">
-                  New Session
+                  Nova sessão
                 </div>
                 <div className="text-sm sm:text-base font-extrabold leading-snug">
-                  Walk into the building to start
+                  Entre no prédio para começar
                 </div>
               </div>
               <span aria-hidden="true" className="text-xl font-black">
@@ -68,21 +68,21 @@ export const TitleOverlay = ({ bestScore, controllerBrand, onStart }) => {
               }}
               className="group w-full flex items-center justify-between px-4 py-2.5 bg-[#e7e2d7] hover:bg-[#dad3c4] text-[#1d2127] font-semibold text-sm tracking-wide border-2 border-[#262b33] transition-colors cursor-pointer"
             >
-              <span>Exit / Brief</span>
+              <span>Sair / Instruções</span>
               <span aria-hidden="true" className="text-base transition-transform group-hover:translate-x-1">
                 →
               </span>
             </button>
 
             <div className="flex items-center justify-between pt-1 text-[11px] font-semibold uppercase tracking-wider text-[#4b5563]">
-              <span className="tabular-nums">Best Score: {bestScore}</span>
+              <span className="tabular-nums">Melhor pontuação: {bestScore}</span>
               {controllerBrand !== 'none' && (
                 <span className="text-[#15803d]">
                   {controllerBrand === 'playstation'
-                    ? 'PlayStation Pad Ready'
+                    ? 'Controle PlayStation conectado'
                     : controllerBrand === 'xbox'
-                      ? 'Xbox Pad Ready'
-                      : 'Gamepad Ready'}
+                      ? 'Controle Xbox conectado'
+                      : 'Controle conectado'}
                 </span>
               )}
             </div>
@@ -90,8 +90,8 @@ export const TitleOverlay = ({ bestScore, controllerBrand, onStart }) => {
         ) : (
           <div className="mt-2 space-y-3">
             <p className="text-xs sm:text-sm leading-relaxed text-[#262b33] font-medium">
-              Walk up the plaza walkway through the glowing front doors to enter Wing I. Clear every
-              green box of paper while dodging interrupting coworkers.
+              Siga pela praça até as portas iluminadas para entrar na Ala I. Limpe todas as
+              caixas verdes de papel enquanto desvia dos colegas que interrompem.
             </p>
             <div className="flex gap-2.5">
               <button
@@ -103,14 +103,14 @@ export const TitleOverlay = ({ bestScore, controllerBrand, onStart }) => {
                 }}
                 className="flex-1 px-3 py-2 bg-[#15803d] hover:bg-[#166534] text-[#f9f7f1] text-sm font-bold border-2 border-[#1d2127] cursor-pointer"
               >
-                Enter Building →
+                Entrar no prédio →
               </button>
               <button
                 type="button"
                 onClick={() => setShowBrief(false)}
                 className="px-3 py-2 bg-[#e7e2d7] hover:bg-[#dad3c4] text-[#1d2127] text-sm font-semibold border-2 border-[#262b33] cursor-pointer"
               >
-                Back
+                Voltar
               </button>
             </div>
           </div>
@@ -119,7 +119,7 @@ export const TitleOverlay = ({ bestScore, controllerBrand, onStart }) => {
 
       <div className="hidden md:flex justify-center">
         <p className="text-xs sm:text-sm font-semibold tracking-wide text-[#f4f1ea] hud-text-stroke text-center">
-          WASD / Arrows / Stick Walk into Entrance · Space / A / ✕ Dash · E / X / □ Pulse · Esc Pause
+          WASD / Setas / Direcional: andar até a entrada · Espaço / A / ✕ Impulso · E / X / □ Pulso · Esc: pausar
         </p>
       </div>
     </div>
