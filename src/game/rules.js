@@ -9,8 +9,8 @@
 export const ARCHITECTURAL_FLOORS = [
   {
     index: 0,
-    name: 'Wing I · Drafting Atrium',
-    principle: 'Figure-Ground & Axis',
+    name: 'Ala I · Átrio de projetos',
+    principle: 'Figura-fundo e eixo',
     roomWidth: 24,
     roomDepth: 24,
     ceilingHeight: 4.4,
@@ -41,8 +41,8 @@ export const ARCHITECTURAL_FLOORS = [
   },
   {
     index: 1,
-    name: 'Wing II · Served & Servant Gallery',
-    principle: 'Compression & Release',
+    name: 'Ala II · Galeria de espaços úteis',
+    principle: 'Compressão e liberação',
     roomWidth: 28,
     roomDepth: 26,
     ceilingHeight: 4.8,
@@ -77,8 +77,8 @@ export const ARCHITECTURAL_FLOORS = [
   },
   {
     index: 2,
-    name: 'Wing III · Curtain-Wall Penthouse',
-    principle: 'Datum, Light & Procession',
+    name: 'Ala III · Cobertura com muro cortina',
+    principle: 'Referência, luz e percurso',
     roomWidth: 30,
     roomDepth: 28,
     ceilingHeight: 5.2,
@@ -140,19 +140,19 @@ function buildBoxGrid(prefix, slots) {
 
 export const INTERRUPTION_LINES = {
   intern: [
-    'URGENT: Sign this 40-page addendum!',
-    'Quick question—do you have a sec?',
-    'Printer on Floor 2 is jammed again!',
+    'URGENTE: Assine este adendo de 40 páginas!',
+    'Pergunta rápida — você tem um minuto?',
+    'A impressora do segundo andar travou de novo!',
   ],
   manager: [
-    'Let’s circle back on Q4 synergy!',
-    'Syncing on your deliverables right now!',
-    'Moving the standup up by 30 minutes!',
+    'Vamos retomar a sinergia do quarto trimestre!',
+    'Acompanhando suas entregas agora!',
+    'Adiantando a reunião diária em 30 minutos!',
   ],
   compliance: [
-    'Policy violation: Unfiled green folder!',
-    'Safety audit! Badge check required!',
-    'Action item assigned: Re-sort archive!',
+    'Violação de política: pasta verde não arquivada!',
+    'Auditoria de segurança! Verificação de crachá necessária!',
+    'Tarefa atribuída: reorganize o arquivo!',
   ],
 };
 

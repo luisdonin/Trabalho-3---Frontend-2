@@ -34,7 +34,7 @@ export const TouchControls = ({ onMove, onDash, onPulse }) => {
       <div
         ref={padRef}
         role="group"
-        aria-label="Movement Joystick"
+        aria-label="Direcional de movimento"
         onPointerDown={(e) => {
           activePointerId.current = e.pointerId;
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -60,25 +60,25 @@ export const TouchControls = ({ onMove, onDash, onPulse }) => {
       <div className="pointer-events-auto flex items-center gap-3">
         <button
           type="button"
-          aria-label="Paper Pulse"
+          aria-label="Pulso de papel"
           onPointerDown={(e) => {
             e.preventDefault();
             onPulse();
           }}
           className="w-14 h-14 rounded-full bg-[#15803d]/90 active:scale-95 border-2 border-[#bbf7d0] text-white font-extrabold text-xs tracking-wider shadow-lg cursor-pointer"
         >
-          PULSE
+          PULSO
         </button>
         <button
           type="button"
-          aria-label="Dash"
+          aria-label="Impulso"
           onPointerDown={(e) => {
             e.preventDefault();
             onDash();
           }}
           className="w-16 h-16 rounded-full bg-[#e3b341]/95 active:scale-95 border-2 border-[#181b20] text-[#181b20] font-extrabold text-xs tracking-wider shadow-lg cursor-pointer"
         >
-          DASH
+          IMPULSO
         </button>
       </div>
     </div>
